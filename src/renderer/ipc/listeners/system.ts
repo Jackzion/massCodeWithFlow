@@ -6,6 +6,7 @@ import {
   useApp,
   useCloudDownloads,
   useDrawings,
+  useFlowItems,
   useFolders,
   useHttpApp,
   useHttpSpaceInit,
@@ -53,6 +54,8 @@ const {
   hasBusyDrawingUpdates,
   markDrawingsStale,
 } = useDrawings()
+const { reloadFromDisk: reloadFlowFromDisk, markStale: markFlowStale }
+  = useFlowItems()
 const { refreshHttpSpaceFromDisk } = useHttpSpaceInit()
 const { isNotesSpaceInitialized } = useNotesApp()
 const { getNoteFolders } = useNoteFolders()
@@ -109,10 +112,15 @@ async function refreshAfterStorageSync() {
   markDrawingsStale()
   if (activeSpace !== 'math')
     markMathStale()
+  if (activeSpace !== 'flow')
+    markFlowStale()
 
   switch (activeSpace) {
     case 'math':
       await reloadMathFromDisk()
+      break
+    case 'flow':
+      await reloadFlowFromDisk()
       break
     case 'drawings':
       await reloadDrawingsFromDisk()

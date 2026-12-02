@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import yaml from 'js-yaml'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { setDatalessProbeForTests } from '../../../storage/providers/markdown/runtime/shared/cloudFiles'
 
 const registeredHandlers = new Map<string, (...args: any[]) => unknown>()
 const handle = vi.fn(
@@ -19,6 +20,9 @@ const createDrawing = vi.fn(() => ({
 }))
 
 vi.mock('electron', () => ({
+  BrowserWindow: {
+    getAllWindows: () => [],
+  },
   ipcMain: {
     handle,
   },
@@ -54,6 +58,9 @@ vi.mock('../../../store', () => ({
 beforeEach(() => {
   registeredHandlers.clear()
   vi.clearAllMocks()
+  // Windows: fs.stat always reports blocks === 0, so without the probe
+  // override every file looks like a cloud placeholder.
+  setDatalessProbeForTests(() => false)
 })
 
 describe('registerSpacesHandlers', () => {
@@ -136,6 +143,94 @@ describe('registerSpacesHandlers', () => {
           { ...sheetB, content: '2 + 20', updatedAt: 3 },
         ],
       })
+    }
+    finally {
+      rmSync(vaultPath, { recursive: true })
+    }
+  })
+
+  it('applies flow changes to the space state file', async () => {
+    const { registerSpacesHandlers } = await import('../spaces')
+    registerSpacesHandlers()
+    const vaultPath = mkdtempSync(path.join(tmpdir(), 'masscode-flow-state-'))
+    const statePath = path.join(vaultPath, '.state.yaml')
+    const read = () => registeredHandlers.get('spaces:flow:read')?.(undefined)
+    const write = registeredHandlers.get('spaces:flow:write')
+    const itemA = {
+      id: 'a',
+      title: 'A',
+      description: 'first',
+      author: 'me',
+      created: '2026-01-01T00:00:00.000Z',
+      completed: null,
+      isComplete: false,
+      tags: ['x'],
+    }
+    const itemB = {
+      id: 'b',
+      title: 'B',
+      description: 'second',
+      author: 'you',
+      created: '2026-01-02T00:00:00.000Z',
+      completed: null,
+      isComplete: false,
+      tags: [],
+    }
+    const itemC = {
+      id: 'c',
+      title: 'C',
+      description: '',
+      author: '',
+      created: '2026-01-03T00:00:00.000Z',
+      completed: null,
+      isComplete: false,
+      tags: [],
+    }
+
+    try {
+      writeFileSync(statePath, yaml.dump({ items: [itemA, itemB] }))
+      getVaultPath.mockReturnValueOnce(vaultPath)
+      expect(read()).toMatchObject({ items: [itemA, itemB] })
+
+      getVaultPath.mockReturnValueOnce(vaultPath)
+      write?.(undefined, [
+        { type: 'create', item: itemC },
+        {
+          type: 'edit',
+          id: 'a',
+          fields: {
+            isComplete: true,
+            completed: '2026-01-04T00:00:00.000Z',
+          },
+        },
+        { type: 'delete', id: 'b' },
+      ])
+      expect(yaml.load(readFileSync(statePath, 'utf8'))).toEqual({
+        items: [
+          {
+            ...itemA,
+            isComplete: true,
+            completed: '2026-01-04T00:00:00.000Z',
+          },
+          itemC,
+        ],
+      })
+    }
+    finally {
+      rmSync(vaultPath, { recursive: true })
+    }
+  })
+
+  it('returns an empty flow store when no state file exists', async () => {
+    const { registerSpacesHandlers } = await import('../spaces')
+    registerSpacesHandlers()
+    const vaultPath = mkdtempSync(path.join(tmpdir(), 'masscode-flow-empty-'))
+
+    try {
+      getVaultPath.mockReturnValueOnce(vaultPath)
+      expect(
+        await registeredHandlers.get('spaces:flow:read')?.(undefined),
+      ).toEqual({ items: [] })
     }
     finally {
       rmSync(vaultPath, { recursive: true })

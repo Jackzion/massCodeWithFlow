@@ -40,6 +40,7 @@ export const RouterName = {
   mathNotebook: 'math-notebook',
   httpSpace: 'http-space',
   drawingsSpace: 'drawings-space',
+  flowSpace: 'flow-space',
   notesSpace: 'notes-space',
   notesDashboard: 'notes-space/dashboard',
   notesGraph: 'notes-space/graph',
@@ -264,6 +265,11 @@ const routes = [
     path: '/drawings',
     name: RouterName.drawingsSpace,
     component: () => import('@/views/DrawingsSpace.vue'),
+  },
+  {
+    path: '/flow',
+    name: RouterName.flowSpace,
+    component: () => import('@/views/FlowSpace.vue'),
   },
   {
     path: '/notes',

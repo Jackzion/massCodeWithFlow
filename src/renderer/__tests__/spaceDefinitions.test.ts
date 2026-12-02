@@ -28,6 +28,9 @@ async function loadSpaceDefinitions(savedNotesRoute?: string) {
       notesGraph: 'notes-space/graph',
       mathNotebook: 'math-notebook',
       devtools: 'devtools',
+      drawingsSpace: 'drawings-space',
+      flowSpace: 'flow-space',
+      httpSpace: 'http-space',
     },
     router: {
       currentRoute: {
@@ -66,5 +69,20 @@ describe('spaceDefinitions', () => {
     )
 
     expect(notesSpace?.to).toEqual({ name: 'notes-space' })
+  })
+
+  it('registers flow space between drawings and tools', async () => {
+    const { getSpaceDefinitions } = await loadSpaceDefinitions()
+    const spaces = getSpaceDefinitions()
+
+    const flow = spaces.find(space => space.id === 'flow')
+
+    expect(flow?.to).toEqual({ name: 'flow-space' })
+    expect(flow?.isActive('flow-space')).toBe(true)
+    expect(flow?.isActive('notes-space')).toBe(false)
+
+    const ids = spaces.map(space => space.id)
+    expect(ids.indexOf('flow')).toBeGreaterThan(ids.indexOf('drawings'))
+    expect(ids.indexOf('flow')).toBeLessThan(ids.indexOf('tools'))
   })
 })

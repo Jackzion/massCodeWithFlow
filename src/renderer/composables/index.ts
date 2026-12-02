@@ -1,5 +1,6 @@
 export * from './math-notebook'
 export * from './spaces/drawings'
+export * from './spaces/flow'
 export * from './spaces/http'
 export * from './spaces/notes'
 export * from './useActivityTracker'

@@ -1,4 +1,9 @@
-import type { MathNotebookChange, MathNotebookStore } from '../../store/types'
+import type {
+  FlowChange,
+  FlowStore,
+  MathNotebookChange,
+  MathNotebookStore,
+} from '../../store/types'
 import { ipcMain } from 'electron'
 import {
   createDrawing,
@@ -106,6 +111,78 @@ export function registerSpacesHandlers() {
 
     if (!state.sheets.some(sheet => sheet.id === state.activeSheetId))
       state.activeSheetId = state.sheets[0]?.id ?? null
+
+    writeSpaceStateImmediate(statePath, state)
+  })
+
+  // flow:read responds with a cloud placeholder instead of state: the
+  // renderer gets an empty store with a pending flag and retries the read
+  // after the download completes.
+  interface FlowReadResult extends FlowStore {
+    pending?: boolean
+  }
+
+  function readFlowState(statePath: string): FlowStore {
+    const state = readSpaceState<FlowStore>(statePath, { fresh: true })
+    if (state) {
+      return {
+        items: Array.isArray(state.items) ? state.items : [],
+      }
+    }
+
+    return { items: [] }
+  }
+
+  ipcMain.handle('spaces:flow:read', () => {
+    const vaultPath = getVaultPath()
+    if (!vaultPath) {
+      return {
+        items: [],
+      } satisfies FlowStore
+    }
+
+    ensureSpaceDirectory(vaultPath, 'flow')
+    const statePath = getSpaceStatePath(vaultPath, 'flow')
+
+    try {
+      return readFlowState(statePath)
+    }
+    catch (error) {
+      if (!isCloudFileNotDownloadedError(error)) {
+        throw error
+      }
+
+      return {
+        items: [],
+        pending: true,
+      } satisfies FlowReadResult
+    }
+  })
+
+  ipcMain.handle('spaces:flow:write', (_, changes: FlowChange[]) => {
+    const vaultPath = getVaultPath()
+
+    ensureSpaceDirectory(vaultPath, 'flow')
+    const statePath = getSpaceStatePath(vaultPath, 'flow')
+    const state = readFlowState(statePath)
+
+    for (const change of changes) {
+      switch (change.type) {
+        case 'create':
+          if (!state.items.some(item => item.id === change.item.id))
+            state.items.push(change.item)
+          break
+        case 'edit': {
+          const item = state.items.find(item => item.id === change.id)
+          if (item)
+            Object.assign(item, change.fields)
+          break
+        }
+        case 'delete':
+          state.items = state.items.filter(item => item.id !== change.id)
+          break
+      }
+    }
 
     writeSpaceStateImmediate(statePath, state)
   })

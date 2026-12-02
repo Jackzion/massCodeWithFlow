@@ -330,6 +330,26 @@ export type MathNotebookChange =
   | { type: 'delete', id: string }
   | { type: 'select', id: string | null }
 
+export interface FlowItem {
+  id: string
+  title: string
+  description: string
+  author: string
+  created: string
+  completed: string | null
+  isComplete: boolean
+  tags: string[]
+}
+
+export interface FlowStore {
+  items: FlowItem[]
+}
+
+export type FlowChange =
+  | { type: 'create', item: FlowItem }
+  | { type: 'edit', id: string, fields: Partial<FlowItem> }
+  | { type: 'delete', id: string }
+
 export interface CurrencyRatesCache {
   rates: Record<string, number>
   fetchedAt: number

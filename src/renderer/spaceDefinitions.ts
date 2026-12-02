@@ -6,12 +6,20 @@ import {
   Blocks,
   Calculator,
   Code2,
+  ListTodo,
   Notebook,
   PenTool,
   Send,
 } from 'lucide-vue-next'
 
-export type SpaceId = 'code' | 'tools' | 'math' | 'notes' | 'http' | 'drawings'
+export type SpaceId =
+  | 'code'
+  | 'tools'
+  | 'math'
+  | 'notes'
+  | 'http'
+  | 'drawings'
+  | 'flow'
 
 export interface SpaceDefinition {
   id: SpaceId
@@ -89,6 +97,14 @@ export function getSpaceDefinitions(): SpaceDefinition[] {
       icon: PenTool,
       to: { name: RouterName.drawingsSpace },
       isActive: routeName => routeName === RouterName.drawingsSpace,
+    },
+    {
+      id: 'flow',
+      label: i18n.t('spaces.flow.label'),
+      tooltip: i18n.t('spaces.flow.tooltip'),
+      icon: ListTodo,
+      to: { name: RouterName.flowSpace },
+      isActive: routeName => routeName === RouterName.flowSpace,
     },
     {
       id: 'tools',

@@ -6,6 +6,8 @@ import vue from '@vitejs/plugin-vue'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
+import VueDevTools from 'vite-plugin-vue-devtools'
+import Inspector from 'vite-plugin-vue-inspector'
 
 const root = path.resolve(__dirname)
 const rootSrc = path.resolve(__dirname, 'src')
@@ -50,11 +52,18 @@ function excalidrawFonts() {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: rootRenderer,
   base: './',
   plugins: [
     vue(),
+    // Dev-only DX tools: Vue DevTools panel + click-to-code inspector.
+    ...(mode === 'production'
+      ? []
+      : [
+          VueDevTools(),
+          Inspector({ launchEditor: 'code' }),
+        ]),
     tailwindcss(),
     AutoImport({
       imports: ['vue'],
@@ -101,4 +110,4 @@ export default defineConfig({
       ],
     },
   },
-})
+}))

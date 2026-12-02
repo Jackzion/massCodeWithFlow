@@ -17,3 +17,7 @@ electron-builder.env
 docs/*
 !docs/website/
 docs/website/.vitepress/cache/
+
+.pnpm-store/*
+
+.vscode/

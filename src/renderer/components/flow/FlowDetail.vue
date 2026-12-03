@@ -106,12 +106,14 @@ async function onDelete() {
     class="flex h-full flex-col gap-4 overflow-y-auto p-4"
   >
     <div class="flex items-start gap-3">
-      <UiInput
-        v-model="titleModel"
-        :placeholder="i18n.t('spaces.flow.fieldTitle')"
-        class="flex-1"
-        @blur="onFlush"
-      />
+      <div class="min-w-0 flex-1">
+        <UiInput
+          v-model="titleModel"
+          :placeholder="i18n.t('spaces.flow.fieldTitle')"
+          class="w-full"
+          @blur="onFlush"
+        />
+      </div>
       <div class="flex shrink-0 items-center gap-2">
         <FlowCompleteToggle
           :is-complete="selectedItem.isComplete"
@@ -124,15 +126,15 @@ async function onDelete() {
               : i18n.t("spaces.flow.statusOpen")
           }}
         </UiStatus>
+        <Button
+          variant="ghost"
+          size="icon"
+          :title="i18n.t('spaces.flow.delete')"
+          @click="onDelete"
+        >
+          <Trash2 class="h-4 w-4" />
+        </Button>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        :title="i18n.t('spaces.flow.delete')"
-        @click="onDelete"
-      >
-        <Trash2 class="h-4 w-4" />
-      </Button>
     </div>
 
     <div class="flex flex-col gap-1">

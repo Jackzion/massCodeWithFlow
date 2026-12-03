@@ -179,4 +179,45 @@ describe('useFlowItems', () => {
     flow.statusFilter.value = 'open'
     expect(flow.filteredItems.value).toEqual([])
   })
+
+  it('flushes pending edits before remote sync and reloads after', async () => {
+    const { useFlowItems } = await import('../useFlowItems')
+    const flow = useFlowItems()
+    invoke.mockImplementation(async (channel: string) => {
+      if (channel === 'spaces:flow:write')
+        return
+      if (channel === 'spaces:flow:sync')
+        return { created: 1, updated: 2, skipped: 0 }
+      return { items: [createFlowItem()] }
+    })
+
+    await flow.init()
+    flow.updateItem('a', { title: 'Edited' }, true)
+
+    const result = await flow.syncFromRemote()
+
+    expect(result).toEqual({ created: 1, updated: 2, skipped: 0 })
+    expect(flow.isSyncing.value).toBe(false)
+
+    const channels = invoke.mock.calls.map(([channel]) => channel)
+    const syncIndex = channels.indexOf('spaces:flow:sync')
+    const readIndex = channels.lastIndexOf('spaces:flow:read')
+    // The debounced edit is written before the sync merges server-side.
+    expect(channels.indexOf('spaces:flow:write')).toBeLessThan(syncIndex)
+    expect(syncIndex).toBeLessThan(readIndex)
+  })
+
+  it('reports the sync as failed when the handler rejects', async () => {
+    const { useFlowItems } = await import('../useFlowItems')
+    const flow = useFlowItems()
+    invoke.mockImplementation(async (channel: string) => {
+      if (channel === 'spaces:flow:sync')
+        throw new Error('FLOW_SYNC_HTTP_500')
+      return { items: [] }
+    })
+
+    await flow.init()
+    await expect(flow.syncFromRemote()).rejects.toThrow('FLOW_SYNC_HTTP_500')
+    expect(flow.isSyncing.value).toBe(false)
+  })
 })

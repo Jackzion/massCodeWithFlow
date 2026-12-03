@@ -4,6 +4,7 @@ import path from 'node:path'
 import yaml from 'js-yaml'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setDatalessProbeForTests } from '../../../storage/providers/markdown/runtime/shared/cloudFiles'
+import { store } from '../../../store'
 
 const registeredHandlers = new Map<string, (...args: any[]) => unknown>()
 const handle = vi.fn(
@@ -51,6 +52,10 @@ vi.mock('../../../store', () => ({
   store: {
     mathNotebook: {
       get: vi.fn(),
+    },
+    preferences: {
+      get: vi.fn(),
+      set: vi.fn(),
     },
   },
 }))
@@ -233,6 +238,179 @@ describe('registerSpacesHandlers', () => {
       ).toEqual({ items: [] })
     }
     finally {
+      rmSync(vaultPath, { recursive: true })
+    }
+  })
+
+  it('syncs remote flow items: matches only flip isComplete/completed, misses create full items', async () => {
+    const { registerSpacesHandlers } = await import('../spaces')
+    registerSpacesHandlers()
+    const vaultPath = mkdtempSync(path.join(tmpdir(), 'masscode-flow-sync-'))
+    const statePath = path.join(vaultPath, '.state.yaml')
+    const localItem = {
+      id: 'local',
+      title: 'Slow Init',
+      description: 'keep me',
+      author: 'me',
+      created: '2026-01-01T00:00:00.000Z',
+      completed: null,
+      isComplete: false,
+      tags: ['keep'],
+    }
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        // Match (trim + case-insensitive): only isComplete/completed change.
+        {
+          title: ' slow init ',
+          description: 'remote description must be ignored',
+          author: 'remote-author',
+          created: '2020-01-01T00:00:00.000Z',
+          completed: '2026-02-02T00:00:00.000Z',
+          isComplete: true,
+          tags: ['remote'],
+        },
+        // Miss: created with every field copied.
+        {
+          title: 'New Requirement',
+          description: 'from remote',
+          author: 'ziio',
+          created: '2026-03-03T00:00:00.000Z',
+          completed: null,
+          isComplete: false,
+          tags: ['oa'],
+        },
+        // Invalid: no title, skipped.
+        { description: 'no title here', isComplete: true },
+      ],
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(store.preferences.get).mockReturnValue(
+      'https://example.com/api/flow',
+    )
+
+    try {
+      writeFileSync(statePath, yaml.dump({ items: [localItem] }))
+      getVaultPath.mockReturnValueOnce(vaultPath)
+
+      const sync = registeredHandlers.get('spaces:flow:sync')
+      const result = await sync?.(undefined)
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://example.com/api/flow',
+        expect.objectContaining({ signal: expect.anything() }),
+      )
+      expect(result).toEqual({ created: 1, updated: 1, skipped: 1 })
+
+      const state = yaml.load(readFileSync(statePath, 'utf8')) as {
+        items: Array<Record<string, unknown>>
+      }
+      expect(state.items).toHaveLength(2)
+
+      const updated = state.items.find(item => item.id === 'local')
+      expect(updated).toEqual({
+        ...localItem,
+        isComplete: true,
+        completed: '2026-02-02T00:00:00.000Z',
+      })
+
+      const created = state.items.find(
+        item => item.title === 'New Requirement',
+      )
+      expect(created).toMatchObject({
+        title: 'New Requirement',
+        description: 'from remote',
+        author: 'ziio',
+        created: '2026-03-03T00:00:00.000Z',
+        completed: null,
+        isComplete: false,
+        tags: ['oa'],
+      })
+      expect(typeof created?.id).toBe('string')
+    }
+    finally {
+      vi.unstubAllGlobals()
+      rmSync(vaultPath, { recursive: true })
+    }
+  })
+
+  it('treats an empty flow state file as empty state instead of failing', async () => {
+    const { registerSpacesHandlers } = await import('../spaces')
+    registerSpacesHandlers()
+    const vaultPath = mkdtempSync(path.join(tmpdir(), 'masscode-flow-blank-'))
+    const statePath = path.join(vaultPath, '.state.yaml')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [{ title: 'From Remote', isComplete: false }],
+      }),
+    )
+    vi.mocked(store.preferences.get).mockReturnValue(
+      'https://example.com/api/flow',
+    )
+
+    try {
+      // A zero-byte file (interrupted cloud transfer / external placeholder)
+      // must not blow up the sync handler.
+      writeFileSync(statePath, '')
+      getVaultPath.mockReturnValueOnce(vaultPath)
+      const read = registeredHandlers.get('spaces:flow:read')
+      expect(await read?.(undefined)).toEqual({ items: [] })
+
+      writeFileSync(statePath, '')
+      getVaultPath.mockReturnValueOnce(vaultPath)
+      const sync = registeredHandlers.get('spaces:flow:sync')
+      const result = await sync?.(undefined)
+
+      expect(result).toEqual({ created: 1, updated: 0, skipped: 0 })
+      const state = yaml.load(readFileSync(statePath, 'utf8')) as {
+        items: Array<{ title: string }>
+      }
+      expect(state.items.map(item => item.title)).toEqual(['From Remote'])
+    }
+    finally {
+      vi.unstubAllGlobals()
+      rmSync(vaultPath, { recursive: true })
+    }
+  })
+
+  it('leaves the flow state untouched when the remote request fails', async () => {
+    const { registerSpacesHandlers } = await import('../spaces')
+    registerSpacesHandlers()
+    const vaultPath = mkdtempSync(path.join(tmpdir(), 'masscode-flow-fail-'))
+    const statePath = path.join(vaultPath, '.state.yaml')
+    const items = [
+      {
+        id: 'a',
+        title: 'A',
+        description: '',
+        author: '',
+        created: '2026-01-01T00:00:00.000Z',
+        completed: null,
+        isComplete: false,
+        tags: [],
+      },
+    ]
+    const before = yaml.dump({ items })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 500 }),
+    )
+    vi.mocked(store.preferences.get).mockReturnValue(
+      'https://example.com/api/flow',
+    )
+
+    try {
+      writeFileSync(statePath, before)
+      getVaultPath.mockReturnValueOnce(vaultPath)
+
+      const sync = registeredHandlers.get('spaces:flow:sync')
+      await expect(sync?.(undefined)).rejects.toThrow('FLOW_SYNC_HTTP_500')
+      expect(readFileSync(statePath, 'utf8')).toBe(before)
+    }
+    finally {
+      vi.unstubAllGlobals()
       rmSync(vaultPath, { recursive: true })
     }
   })

@@ -1,5 +1,6 @@
 import type {
   EditorSettings,
+  FlowSettings,
   HttpSettings,
   MarkdownSettings,
   MathSettings,
@@ -52,6 +53,10 @@ const TASKS_DEFAULTS: TasksSettings = {
   autoCleanupCompleted: 'never',
 }
 
+const FLOW_DEFAULTS: FlowSettings = {
+  syncUrl: '',
+}
+
 const API_INTEGRATIONS_DEFAULTS: PreferencesStore['api']['integrations'] = {
   enabled: false,
   tokenHash: null,
@@ -92,6 +97,7 @@ const PREFERENCES_DEFAULTS: PreferencesStore = {
   math: MATH_DEFAULTS,
   http: HTTP_DEFAULTS,
   tasks: TASKS_DEFAULTS,
+  flow: FLOW_DEFAULTS,
 }
 
 function sanitizeApiIntegrationsSettings(
@@ -295,6 +301,17 @@ function sanitizeTasksSettings(value: unknown): TasksSettings {
   }
 }
 
+function sanitizeFlowSettings(value: unknown): FlowSettings {
+  const source = asRecord(value)
+
+  return {
+    syncUrl:
+      typeof source.syncUrl === 'string'
+        ? source.syncUrl
+        : FLOW_DEFAULTS.syncUrl,
+  }
+}
+
 function sanitizePreferences(value: unknown): PreferencesStore {
   const source = asRecord(value)
   const appearanceSource = asRecord(source.appearance)
@@ -317,6 +334,7 @@ function sanitizePreferences(value: unknown): PreferencesStore {
   const mathSource = asRecord(source.math)
   const httpSource = asRecord(source.http)
   const tasksSource = asRecord(source.tasks)
+  const flowSource = asRecord(source.flow)
 
   return {
     aiPromptHistoryLimit: AI_PROMPT_HISTORY_LIMITS.includes(
@@ -415,6 +433,7 @@ function sanitizePreferences(value: unknown): PreferencesStore {
     math: sanitizeMathSettings(mathSource),
     http: sanitizeHttpSettings(httpSource),
     tasks: sanitizeTasksSettings(tasksSource),
+    flow: sanitizeFlowSettings(flowSource),
   }
 }
 

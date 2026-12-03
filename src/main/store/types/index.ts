@@ -304,6 +304,7 @@ export interface PreferencesStore {
   math: MathSettings
   http: HttpSettings
   tasks: TasksSettings
+  flow: FlowSettings
 }
 
 export interface MathSheet {
@@ -349,6 +350,16 @@ export type FlowChange =
   | { type: 'create', item: FlowItem }
   | { type: 'edit', id: string, fields: Partial<FlowItem> }
   | { type: 'delete', id: string }
+
+export interface FlowSettings {
+  syncUrl: string
+}
+
+export interface FlowSyncResult {
+  created: number
+  updated: number
+  skipped: number
+}
 
 export interface CurrencyRatesCache {
   rates: Record<string, number>

@@ -285,7 +285,15 @@
       "references": "References",
       "referencesEmpty": "No references yet",
       "noSelected": "No requirement selected",
-      "cloudSyncing": "Syncing from cloud storage…"
+      "cloudSyncing": "Syncing from cloud storage…",
+      "sync": "Sync",
+      "syncSettings": "Sync Settings",
+      "syncUrl": "Sync URL",
+      "syncUrlPlaceholder": "https://example.com/api/flow",
+      "syncUrlSaved": "Sync URL saved",
+      "syncNoUrl": "Configure the sync URL first",
+      "syncResult": "Sync complete: {{created}} created, {{updated}} updated, {{skipped}} skipped",
+      "syncFailed": "Sync failed"
     },
     "http": {
       "requestConflict": "This request changed since you opened it. Your edits are preserved. Discard your changes and reopen the request to load the latest version before saving.",

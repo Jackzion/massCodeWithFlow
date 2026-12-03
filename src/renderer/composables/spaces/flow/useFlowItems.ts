@@ -1,4 +1,4 @@
-import type { FlowChange, FlowItem } from '~/main/store/types'
+import type { FlowChange, FlowItem, FlowSyncResult } from '~/main/store/types'
 import {
   markPersistedStorageMutation,
   markUserEdit,
@@ -24,6 +24,9 @@ let cloudRetryTimer: ReturnType<typeof setTimeout> | null = null
 // Cloud download state of the flow space: while true, the space shows a
 // sync indicator and blocks record creation.
 const isCloudSyncing = ref(false)
+
+// Remote sync in progress: the space shows a spinner on the sync button.
+const isSyncing = ref(false)
 
 // Kept in sync with the vault reconcile retry in the main process.
 const CLOUD_RETRY_MS = 3000
@@ -193,6 +196,24 @@ export function useFlowItems() {
     await loadFromDisk()
   }
 
+  // Pulls the remote FlowItem list into the vault state. Pending local edits
+  // are flushed first so the main-side read-modify-write cannot miss them.
+  async function syncFromRemote(): Promise<FlowSyncResult> {
+    isSyncing.value = true
+    try {
+      await flushPendingWrites()
+      const result = await ipc.invoke<null, FlowSyncResult>(
+        'spaces:flow:sync',
+        null,
+      )
+      await loadFromDisk()
+      return result
+    }
+    finally {
+      isSyncing.value = false
+    }
+  }
+
   function markStale() {
     initialized = false
   }
@@ -273,8 +294,10 @@ export function useFlowItems() {
     searchQuery,
     statusFilter,
     isCloudSyncing,
+    isSyncing,
     init,
     reloadFromDisk,
+    syncFromRemote,
     flushPendingWrites,
     markStale,
     reset: resetFlowItems,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TagItem } from './types'
+import { useSonner } from '@/composables'
 import { i18n } from '@/electron'
 import { X } from 'lucide-vue-next'
 
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
+const { sonner } = useSonner()
 const tags = ref<TagItem[]>([...props.modelValue])
 const inputValue = ref('')
 const filteredSuggestions = ref<TagItem[]>([])
@@ -272,6 +274,25 @@ function handleResize() {
   }
 }
 
+// doubleClick to copy tag name to clipboard
+function copyTagName(tagName: string) {
+  navigator.clipboard
+    .writeText(tagName)
+    .then(() => {
+      // Tag name copied successfully
+      sonner({
+        message: 'Tag name copied to clipboard',
+        type: 'success',
+      })
+    })
+    .catch((err) => {
+      sonner({
+        message: `Failed to copy tag name with ${err}`,
+        type: 'error',
+      })
+    })
+}
+
 onMounted(() => {
   window.addEventListener('resize', handleResize)
 })
@@ -312,7 +333,9 @@ watch(isFocused, (newValue) => {
       :class="{ 'ring-primary ring-1': warningTagIndex === index }"
       @click="resetWarning"
     >
-      <div>{{ tag.name }}</div>
+      <div @dblclick.stop="copyTagName(tag.name)">
+        {{ tag.name }}
+      </div>
       <X
         class="hover:text-muted-foreground relative top-[1px] -mr-0.5 ml-1 h-3 w-3"
         @click.stop="removeTag(index)"

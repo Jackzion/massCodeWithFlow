@@ -45,6 +45,11 @@ export function readSpaceState<T>(
     // потому что null здесь означал бы «state нет» и привёл бы к записи
     // дефолтного state поверх ещё не скачанной облачной версии.
     const content = readVaultTextFileSync(statePath)
+    // An empty file carries no state to protect (interrupted cloud transfer,
+    // external placeholder): treat it as "no state" instead of invalid data.
+    if (!content.trim()) {
+      return null
+    }
     const parsed = yaml.load(content)
     if (options?.fresh && (!parsed || typeof parsed !== 'object')) {
       throw new Error(`Invalid space state: ${statePath}`)

@@ -16,6 +16,8 @@ onMounted(async () => {
   <LayoutTwoColumn
     :title="i18n.t('spaces.flow.title')"
     :show-back="false"
+    left-size="1fr"
+    right-size="2fr"
   >
     <template #leftHeader>
       <div class="px-1 pt-[var(--content-top-offset)]">
@@ -24,13 +26,16 @@ onMounted(async () => {
           :section-title="i18n.t('spaces.flow.listTitle')"
         >
           <template #action>
-            <UiActionButton
-              :tooltip="i18n.t('spaces.flow.newItem')"
-              :disabled="isCloudSyncing"
-              @click="createItem()"
-            >
-              <Plus class="h-4 w-4" />
-            </UiActionButton>
+            <div class="flex items-center gap-1">
+              <FlowSyncButton />
+              <UiActionButton
+                :tooltip="i18n.t('spaces.flow.newItem')"
+                :disabled="isCloudSyncing"
+                @click="createItem()"
+              >
+                <Plus class="h-4 w-4" />
+              </UiActionButton>
+            </div>
           </template>
         </SidebarHeader>
       </div>

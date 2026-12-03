@@ -1,6 +1,8 @@
 import type {
   FlowChange,
+  FlowItem,
   FlowStore,
+  FlowSyncResult,
   MathNotebookChange,
   MathNotebookStore,
 } from '../../store/types'
@@ -185,6 +187,106 @@ export function registerSpacesHandlers() {
     }
 
     writeSpaceStateImmediate(statePath, state)
+  })
+
+  // Remote sync merges a fixed-shape FlowItem list into the local store.
+  // Matching titles (trim + case-insensitive) only get isComplete/completed
+  // overwritten; unknown titles are created with every field copied over.
+  function normalizeFlowTitle(title: string): string {
+    return title.trim().toLowerCase()
+  }
+
+  function applyFlowSync(
+    state: FlowStore,
+    remoteItems: Array<Partial<FlowItem>>,
+  ): FlowSyncResult {
+    const result: FlowSyncResult = {
+      created: 0,
+      updated: 0,
+      skipped: 0,
+    }
+
+    for (const remote of remoteItems) {
+      const title
+        = typeof remote?.title === 'string' ? remote.title.trim() : ''
+      if (!title) {
+        result.skipped++
+        continue
+      }
+
+      const isComplete = remote.isComplete === true
+      const completed
+        = typeof remote.completed === 'string' && remote.completed
+          ? remote.completed
+          : null
+
+      const matches = state.items.filter(
+        item => normalizeFlowTitle(item.title) === normalizeFlowTitle(title),
+      )
+
+      if (matches.length) {
+        for (const item of matches) {
+          item.isComplete = isComplete
+          item.completed = completed
+        }
+        result.updated += matches.length
+        continue
+      }
+
+      state.items.push({
+        id: crypto.randomUUID(),
+        title,
+        description:
+          typeof remote.description === 'string' ? remote.description : '',
+        author: typeof remote.author === 'string' ? remote.author : '',
+        created:
+          typeof remote.created === 'string' && remote.created
+            ? remote.created
+            : new Date().toISOString(),
+        completed,
+        isComplete,
+        tags: Array.isArray(remote.tags)
+          ? remote.tags.filter(tag => typeof tag === 'string')
+          : [],
+      })
+      result.created++
+    }
+
+    return result
+  }
+
+  ipcMain.handle('spaces:flow:sync', async () => {
+    const configuredUrl = store.preferences.get('flow.syncUrl')
+    const syncUrl
+      = typeof configuredUrl === 'string' ? configuredUrl.trim() : ''
+    if (!syncUrl) {
+      throw new Error('FLOW_SYNC_URL_MISSING')
+    }
+
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30_000)
+    let remoteItems: Array<Partial<FlowItem>>
+    try {
+      const response = await fetch(syncUrl, { signal: controller.signal })
+      if (!response.ok) {
+        throw new Error(`FLOW_SYNC_HTTP_${response.status}`)
+      }
+      remoteItems = await response.json()
+      if (!Array.isArray(remoteItems)) {
+        throw new TypeError('FLOW_SYNC_INVALID_RESPONSE')
+      }
+    }
+    finally {
+      clearTimeout(timeout)
+    }
+
+    const vaultPath = getVaultPath()
+    ensureSpaceDirectory(vaultPath, 'flow')
+    const statePath = getSpaceStatePath(vaultPath, 'flow')
+    const state = readFlowState(statePath)
+    const result = applyFlowSync(state, remoteItems)
+    writeSpaceStateImmediate(statePath, state)
+    return result
   })
 
   ipcMain.handle('spaces:drawings:list', () => {

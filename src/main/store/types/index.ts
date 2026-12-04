@@ -332,7 +332,7 @@ export type MathNotebookChange =
   | { type: 'select', id: string | null }
 
 export interface FlowItem {
-  id: string
+  id: number
   title: string
   description: string
   author: string
@@ -348,8 +348,8 @@ export interface FlowStore {
 
 export type FlowChange =
   | { type: 'create', item: FlowItem }
-  | { type: 'edit', id: string, fields: Partial<FlowItem> }
-  | { type: 'delete', id: string }
+  | { type: 'edit', id: number, fields: Partial<FlowItem> }
+  | { type: 'delete', id: number }
 
 export interface FlowSettings {
   syncUrl: string

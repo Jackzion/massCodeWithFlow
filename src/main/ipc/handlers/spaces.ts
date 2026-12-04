@@ -234,7 +234,7 @@ export function registerSpacesHandlers() {
       }
 
       state.items.push({
-        id: crypto.randomUUID(),
+        id: state.items.reduce((max, entry) => Math.max(max, entry.id), 0) + 1,
         title,
         description:
           typeof remote.description === 'string' ? remote.description : '',

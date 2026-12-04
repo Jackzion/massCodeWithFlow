@@ -8,7 +8,7 @@ import { i18n, ipc } from '@/electron'
 export type FlowStatusFilter = 'all' | 'open' | 'done'
 
 const items = ref<FlowItem[]>([])
-const selectedId = ref<string | null>(null)
+const selectedId = ref<number | null>(null)
 const searchQuery = ref('')
 const statusFilter = ref<FlowStatusFilter>('all')
 // Items toggled in the current view stay visible until the status filter
@@ -227,7 +227,7 @@ export function useFlowItems() {
     }
 
     const item: FlowItem = {
-      id: crypto.randomUUID(),
+      id: items.value.reduce((max, entry) => Math.max(max, entry.id), 0) + 1,
       title: i18n.t('spaces.flow.untitled'),
       description: '',
       author: '',
@@ -243,7 +243,7 @@ export function useFlowItems() {
     return item.id
   }
 
-  function deleteItem(id: string) {
+  function deleteItem(id: number) {
     const index = items.value.findIndex(item => item.id === id)
     if (index === -1)
       return
@@ -258,11 +258,11 @@ export function useFlowItems() {
     persist([{ type: 'delete', id }])
   }
 
-  function selectItem(id: string) {
+  function selectItem(id: number) {
     selectedId.value = id
   }
 
-  function updateItem(id: string, fields: Partial<FlowItem>, debounce = false) {
+  function updateItem(id: number, fields: Partial<FlowItem>, debounce = false) {
     const item = items.value.find(entry => entry.id === id)
     if (!item)
       return
@@ -272,7 +272,7 @@ export function useFlowItems() {
     persist([{ type: 'edit', id, fields }], debounce)
   }
 
-  function toggleComplete(id: string) {
+  function toggleComplete(id: number) {
     const item = items.value.find(entry => entry.id === id)
     if (!item)
       return

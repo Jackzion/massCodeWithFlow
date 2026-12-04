@@ -23,3 +23,16 @@ docs/website/.vitepress/cache/
 .vscode/
 
 .npmrc
+
+src/main/ai/semantic/__tests__/
+
+src/renderer/composables/command-palette/__tests__/
+
+*.tsbuildinfo
+
+*.test.ts
+src/main/ai/__tests__/
+
+src/renderer/composables/spaces/flow/__tests__/
+
+src/main/ipc/handlers/__tests__/

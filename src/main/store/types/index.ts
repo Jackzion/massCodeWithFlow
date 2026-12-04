@@ -47,12 +47,20 @@ export interface NotesDashboardWidgets {
   topLinked: boolean
 }
 
-export type SpaceId = 'code' | 'tools' | 'math' | 'notes' | 'http' | 'drawings'
+export type SpaceId =
+  | 'code'
+  | 'tools'
+  | 'math'
+  | 'notes'
+  | 'http'
+  | 'drawings'
+  | 'flow'
 export type CommandPaletteRecentTarget =
   | 'space'
   | 'snippet'
   | 'note'
   | 'http-request'
+  | 'flow'
 export type CommandPaletteUsageTarget = CommandPaletteRecentTarget | 'command'
 
 export interface CommandPaletteRecentEntry {

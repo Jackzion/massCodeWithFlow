@@ -14,6 +14,7 @@ import type {
   PaletteMatchReason,
   PaletteSearchItem,
 } from '~/shared/aiSemantic'
+import { useFlowItems } from '@/composables/spaces/flow/useFlowItems'
 import {
   useHttpApp,
   useHttpFolders,
@@ -76,7 +77,21 @@ import { LibraryFilter } from './types'
 type SnippetResult = SnippetsResponse[number]
 type NoteResult = NotesResponse[number]
 type HttpRequestResult = HttpRequestsResponse[number]
-type CommandPaletteRecentTarget = 'space' | 'snippet' | 'note' | 'http-request'
+// Flow items are not API entities: the palette list item mirrors the store.
+interface FlowResult {
+  id: number
+  name: string
+  title: string
+  description: string
+  tags: string[]
+  isComplete: boolean
+}
+type CommandPaletteRecentTarget =
+  | 'space'
+  | 'snippet'
+  | 'note'
+  | 'http-request'
+  | 'flow'
 type CommandPaletteUsageTarget = CommandPaletteRecentTarget | 'command'
 type CommandPaletteCreateTarget = 'snippet' | 'note' | 'http-request'
 
@@ -180,6 +195,14 @@ export type CommandPaletteResult =
     icon: Component
     item: HttpRequestResult
   } & CommandPaletteMatch)
+  | ({
+    id: string
+    type: 'flow'
+    title: string
+    subtitle: string
+    icon: Component
+    item: FlowResult
+  } & CommandPaletteMatch)
   | {
     id: string
     type: 'command'
@@ -194,7 +217,7 @@ export type CommandPaletteResult =
 
 type CommandPaletteContentResult = Extract<
   CommandPaletteResult,
-  { type: 'snippet' | 'note' | 'http-request' }
+  { type: 'snippet' | 'note' | 'http-request' | 'flow' }
 >
 
 const isOpen = ref(false)
@@ -242,6 +265,15 @@ const usageEntries = shallowRef<CommandPaletteUsageEntry[]>(
 )
 const codeTagOptions = shallowRef<CommandPaletteTagOption[]>([])
 const noteTagOptions = shallowRef<CommandPaletteTagOption[]>([])
+// Flow tags are free-form strings and change with the flow store: they are
+// derived reactively instead of being loaded like the tag entities.
+const flowTagOptions = computed<CommandPaletteTagOption[]>(() => {
+  const names = new Set<string>()
+  for (const item of useFlowItems().items.value) {
+    for (const tag of item.tags) names.add(tag)
+  }
+  return [...names].map(name => ({ id: name, name, spaceId: 'flow' }))
+})
 const codeFolderOptions = shallowRef<CommandPaletteFolderOption[]>([])
 const noteFolderOptions = shallowRef<CommandPaletteFolderOption[]>([])
 const httpFolderOptions = shallowRef<CommandPaletteFolderOption[]>([])
@@ -266,6 +298,7 @@ const SEARCHABLE_SPACE_IDS = new Set<SpaceId>(['code', 'notes', 'http'])
 const searchTagOptions = computed<CommandPaletteTagOption[]>(() => [
   ...codeTagOptions.value,
   ...noteTagOptions.value,
+  ...flowTagOptions.value,
 ])
 
 const searchFolderOptions = computed<CommandPaletteFolderOption[]>(() => [
@@ -632,6 +665,18 @@ function getRecentEntryFromResult(
     }
   }
 
+  if (result.type === 'flow') {
+    return {
+      id: `flow:${result.item.id}`,
+      target: 'flow',
+      targetId: String(result.item.id),
+      title: result.title,
+      subtitle: result.subtitle,
+      spaceId: 'flow',
+      openedAt: Date.now(),
+    }
+  }
+
   return null
 }
 
@@ -770,6 +815,17 @@ function toHttpRequestResult(request: HttpRequestResult) {
   } satisfies CommandPaletteResult
 }
 
+function toFlowResult(flow: FlowResult) {
+  return {
+    id: `flow:${flow.id}`,
+    type: 'flow',
+    title: getResultTitle(flow.name, i18n.t('spaces.flow.untitled')),
+    subtitle: flow.tags.join(' ') || i18n.t('spaces.flow.listTitle'),
+    icon: getSpaceIcon('flow'),
+    item: flow,
+  } satisfies CommandPaletteResult
+}
+
 function toContentResult(
   found: PaletteSearchItem,
 ): CommandPaletteContentResult {
@@ -781,6 +837,8 @@ function toContentResult(
     return { ...toSnippetResult(found.item as SnippetResult), ...match }
   if (found.type === 'note')
     return { ...toNoteResult(found.item as NoteResult), ...match }
+  if (found.type === 'flow')
+    return { ...toFlowResult(found.item as unknown as FlowResult), ...match }
   return {
     ...toHttpRequestResult(found.item as unknown as HttpRequestResult),
     ...match,
@@ -1766,6 +1824,7 @@ const RECENT_MISSING_MESSAGE_KEYS = {
   'snippet': 'internalLinks.missing.snippet',
   'note': 'internalLinks.missing.note',
   'http-request': 'internalLinks.missing.httpRequest',
+  'flow': 'internalLinks.missing.flow',
 } as const
 
 function isNotFoundError(error: unknown) {
@@ -1775,7 +1834,7 @@ function isNotFoundError(error: unknown) {
 }
 
 async function loadRecentTarget(
-  target: Exclude<CommandPaletteRecentTarget, 'space'>,
+  target: Exclude<CommandPaletteRecentTarget, 'space' | 'flow'>,
   id: string,
 ) {
   if (target === 'snippet') {
@@ -1792,9 +1851,32 @@ async function loadRecentTarget(
   return { target, item: data }
 }
 
+async function openFlow(flow: { id: number }) {
+  if (router.currentRoute.value.name !== RouterName.flowSpace)
+    await router.push({ name: RouterName.flowSpace })
+  useFlowItems().selectItem(flow.id)
+}
+
 async function openRecent(entry: CommandPaletteRecentEntry) {
   if (entry.target === 'space') {
     await openSpace(entry.targetId as SpaceId)
+    return true
+  }
+
+  // Flow items live in the local store: no fetch step, just existence.
+  if (entry.target === 'flow') {
+    const exists = useFlowItems().items.value.some(
+      item => item.id === entry.targetId,
+    )
+    if (!exists) {
+      forgetEntry(entry.id)
+      sonner({
+        message: i18n.t(RECENT_MISSING_MESSAGE_KEYS.flow),
+        type: 'warning',
+      })
+      return false
+    }
+    await openFlow({ id: Number(entry.targetId) })
     return true
   }
 
@@ -1852,6 +1934,9 @@ async function openResult(result: CommandPaletteResult) {
   }
   else if (result.type === 'http-request') {
     await openHttpRequest(result.item)
+  }
+  else if (result.type === 'flow') {
+    await openFlow(result.item)
   }
   else if (result.type === 'command') {
     await result.command.run()

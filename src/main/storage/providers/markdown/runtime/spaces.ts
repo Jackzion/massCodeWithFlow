@@ -1,6 +1,8 @@
+import type { FlowStore } from '../../../../store/types'
 import path from 'node:path'
 import fs from 'fs-extra'
 import { PERSISTED_SPACE_IDS, SPACE_STATE_FILE_NAME } from './constants'
+import { readSpaceState } from './spaceState'
 
 // Legacy wrapper directory kept only to migrate early v5 vault layouts.
 const LEGACY_SPACES_DIR_NAME = '__spaces__'
@@ -70,6 +72,13 @@ export function ensureSpaceDirectory(
 
 export function getSpaceStatePath(vaultPath: string, spaceId: string): string {
   return path.join(getSpaceDirPath(vaultPath, spaceId), SPACE_STATE_FILE_NAME)
+}
+
+// Flow records live in the space state file, not in markdown entities: the
+// semantic corpus and the IPC handler share this reader.
+export function readFlowStore(statePath: string): FlowStore {
+  const state = readSpaceState<FlowStore>(statePath, { fresh: true })
+  return { items: Array.isArray(state?.items) ? state.items : [] }
 }
 
 export function resetMigrationGuardForTesting(): void {

@@ -4,15 +4,43 @@ import type {
 } from '../../shared/aiSemantic'
 import type { CorpusType } from './semantic/corpus'
 import {
+  toFlowListItem,
   toHttpRequestListItem,
   toNoteListItem,
   toSnippetListItem,
 } from '../api/listItems'
 import { useHttpStorage, useNotesStorage, useStorage } from '../storage'
+import { getVaultPath } from '../storage/providers/markdown/runtime/paths'
+import {
+  getSpaceStatePath,
+  readFlowStore,
+} from '../storage/providers/markdown/runtime/spaces'
 import { searchVault } from './semantic/searchVault'
 
+function flowItems() {
+  return readFlowStore(getSpaceStatePath(getVaultPath(), 'flow')).items
+}
+
 // Записи под фильтром тега или папки: только id, сами записи не сохраняются.
-function filteredRefs(type: CorpusType, tagId?: number, folderId?: number) {
+function filteredRefs(
+  type: CorpusType,
+  tagId?: number,
+  folderId?: number,
+  tagName?: string,
+) {
+  if (type === 'flow') {
+    // Flow tags are free-form strings: the filter matches by name.
+    const name = tagName?.trim().toLowerCase()
+    return new Set(
+      flowItems()
+        .filter(
+          item =>
+            name === undefined
+            || item.tags.some(tag => tag.trim().toLowerCase() === name),
+        )
+        .map(item => `flow:${item.id}`),
+    )
+  }
   const records
     = type === 'snippet'
       ? useStorage().snippets.getSnippets({ isDeleted: 0, tagId, folderId })
@@ -48,6 +76,12 @@ function listItems(refs: Set<string>) {
         items.set(`http_request:${record.id}`, toHttpRequestListItem(record))
     }
   }
+  if (wanted('flow')) {
+    for (const record of flowItems()) {
+      if (refs.has(`flow:${record.id}`))
+        items.set(`flow:${record.id}`, toFlowListItem(record))
+    }
+  }
   return items
 }
 
@@ -55,11 +89,11 @@ function listItems(refs: Set<string>) {
 export async function searchPalette(
   input: AiSemanticSearch,
 ): Promise<AiSemanticSearchResult> {
-  const { tagId, folderId } = input
+  const { tagId, folderId, tagName } = input
   // Тип отсекает сам searchVault; списки нужны только для фильтра тега или папки.
   const allowed
-    = tagId !== undefined || folderId !== undefined
-      ? filteredRefs(input.types[0], tagId, folderId)
+    = tagId !== undefined || folderId !== undefined || tagName !== undefined
+      ? filteredRefs(input.types[0], tagId, folderId, tagName)
       : undefined
   const result = await searchVault({
     query: input.query,
@@ -74,6 +108,7 @@ export async function searchPalette(
   return {
     items: kept.map(found => ({
       type: found.type,
+      id: found.id,
       item: items.get(found.ref)!,
       score: found.score,
       reason: found.reason,

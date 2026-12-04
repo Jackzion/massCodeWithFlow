@@ -185,7 +185,13 @@ export const aiVaultRefSchema = z
   })
   .strict()
 export type AiVaultRef = z.infer<typeof aiVaultRefSchema>
-export type AiVaultItem = AiVaultRef & { name: string }
+// Search results widen the vault ref with the flow type: flow items are only
+// searchable, never AI chat attachments.
+export interface AiVaultItem {
+  type: AiVaultRef['type'] | 'flow'
+  id: number
+  name: string
+}
 export interface AiSearchResults {
   queries: string[]
   items: (AiVaultItem & { method?: string, url?: string })[]

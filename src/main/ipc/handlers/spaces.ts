@@ -21,6 +21,7 @@ import { isCloudFileNotDownloadedError } from '../../storage/providers/markdown/
 import {
   ensureSpaceDirectory,
   getSpaceStatePath,
+  readFlowStore,
 } from '../../storage/providers/markdown/runtime/spaces'
 import {
   readSpaceState,
@@ -125,14 +126,7 @@ export function registerSpacesHandlers() {
   }
 
   function readFlowState(statePath: string): FlowStore {
-    const state = readSpaceState<FlowStore>(statePath, { fresh: true })
-    if (state) {
-      return {
-        items: Array.isArray(state.items) ? state.items : [],
-      }
-    }
-
-    return { items: [] }
+    return readFlowStore(statePath)
   }
 
   ipcMain.handle('spaces:flow:read', () => {

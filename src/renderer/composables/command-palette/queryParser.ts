@@ -6,15 +6,16 @@ export interface CommandPaletteScopeOption {
 }
 
 export interface CommandPaletteTagOption {
-  id: number
+  // Flow tags are free-form strings without tag-entity ids.
+  id: number | string
   name: string
-  spaceId: Extract<SpaceId, 'code' | 'notes'>
+  spaceId: Extract<SpaceId, 'code' | 'notes' | 'flow'>
 }
 
 export interface CommandPaletteTagFilter {
-  id: number
+  id: number | string
   name: string
-  spaceId: Extract<SpaceId, 'code' | 'notes'>
+  spaceId: Extract<SpaceId, 'code' | 'notes' | 'flow'>
 }
 
 export interface CommandPaletteFolderOption {

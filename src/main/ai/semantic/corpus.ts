@@ -1,8 +1,13 @@
 import type { RecordSignature } from '../../storage/contracts'
-import type { CorpusRecord } from './chunks'
+import type { CorpusId, CorpusRecord } from './chunks'
 import type { KeywordIndex } from './keywordIndex'
 import { setImmediate } from 'node:timers/promises'
 import { useHttpStorage, useNotesStorage, useStorage } from '../../storage'
+import { getVaultPath } from '../../storage/providers/markdown/runtime/paths'
+import {
+  getSpaceStatePath,
+  readFlowStore,
+} from '../../storage/providers/markdown/runtime/spaces'
 import { keywordDocument } from './chunks'
 import {
   createKeywordIndex,
@@ -41,9 +46,9 @@ export interface Corpus {
 const POINT_HYDRATION_LIMIT = 50
 const YIELD_EVERY_MS = 8
 
-const TYPES: CorpusType[] = ['snippet', 'note', 'http_request']
+const TYPES: CorpusType[] = ['snippet', 'note', 'http_request', 'flow']
 
-export function refOf(type: CorpusType, id: number) {
+export function refOf(type: CorpusType, id: CorpusId) {
   return `${type}:${id}`
 }
 
@@ -69,7 +74,7 @@ function requireMethod<T>(method: T | undefined, name: string): T {
   return method
 }
 
-function readSignatures(): Record<CorpusType, Map<number, RecordSignature>> {
+function readSignatures(): Record<CorpusType, Map<CorpusId, RecordSignature>> {
   const { snippets } = useStorage()
   const { notes } = useNotesStorage()
   const { requests } = useHttpStorage()
@@ -83,6 +88,41 @@ function readSignatures(): Record<CorpusType, Map<number, RecordSignature>> {
       requests.getRequestSignatures,
       'getRequestSignatures',
     )(),
+    flow: readFlowSignatures(),
+  }
+}
+
+// Flow items carry no mtime: the signature is the content hash, so editing one
+// item re-embeds only that item.
+function readFlowSignatures(): Map<CorpusId, RecordSignature> {
+  const vaultPath = getVaultPath()
+  if (!vaultPath)
+    return new Map()
+  const { items } = readFlowStore(getSpaceStatePath(vaultPath, 'flow'))
+  return new Map(
+    items.map(item => [
+      item.id,
+      { sig: recordHash(fromFlow(item).record), pendingCloudDownload: false },
+    ]),
+  )
+}
+
+function fromFlow(item: {
+  id: number
+  title: string
+  description: string
+  tags: string[]
+}): Hydrated {
+  return {
+    name: item.title,
+    pending: false,
+    record: {
+      type: 'flow',
+      id: item.id,
+      name: item.title,
+      description: item.description,
+      tags: item.tags,
+    },
   }
 }
 
@@ -145,13 +185,23 @@ function fromNote(item: {
 // getSnippetById поднял бы их в очереди докачки.
 async function hydrate(
   type: CorpusType,
-  ids: Map<number, boolean>,
+  ids: Map<CorpusId, boolean>,
   full: boolean,
 ) {
-  const result = new Map<number, Hydrated>()
+  const result = new Map<CorpusId, Hydrated>()
   if (!ids.size)
     return result
-  const wanted = (id: number) => ids.has(id)
+  const wanted = (id: CorpusId) => ids.has(id)
+  if (type === 'flow') {
+    // Flow items are small and live in one state file: read them all at once.
+    const { items } = readFlowStore(getSpaceStatePath(getVaultPath(), 'flow'))
+    for (const item of items) {
+      if (!wanted(item.id))
+        continue
+      result.set(item.id, fromFlow(item))
+    }
+    return result
+  }
   if (type === 'http_request') {
     // Описание HTTP лежит в метаданных state: список отдаёт его без чтения файлов.
     const { folders, requests } = useHttpStorage()
@@ -238,15 +288,15 @@ export function createCorpus(): Corpus {
     const changes: CorpusChanges = { added: [], changed: [], removed: [] }
     const signatures = readSignatures()
     const live = new Set<string>()
-    const stale = new Map<CorpusType, Map<number, boolean>>()
+    const stale = new Map<CorpusType, Map<CorpusId, boolean>>()
     // Тело не дочиталось при прошлом обновлении, хотя запись не ждёт облака: сверяется по одной,
     // getById пометит её ожидающей, и следующий refresh её уже не тронет.
-    const retry = new Map<CorpusType, Map<number, boolean>>()
+    const retry = new Map<CorpusType, Map<CorpusId, boolean>>()
     let staleCount = 0
     let retryCount = 0
     for (const type of TYPES) {
-      const wanted = new Map<number, boolean>()
-      const unread = new Map<number, boolean>()
+      const wanted = new Map<CorpusId, boolean>()
+      const unread = new Map<CorpusId, boolean>()
       for (const [id, signature] of signatures[type]) {
         const ref = refOf(type, id)
         live.add(ref)

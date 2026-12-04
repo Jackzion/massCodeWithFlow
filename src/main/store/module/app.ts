@@ -386,6 +386,7 @@ function sanitizeCommandPaletteRecent(
     'snippet',
     'note',
     'http-request',
+    'flow',
   ] satisfies CommandPaletteRecentTarget[]
   const allowedSpaces = [
     'code',
@@ -394,6 +395,7 @@ function sanitizeCommandPaletteRecent(
     'notes',
     'http',
     'drawings',
+    'flow',
   ] satisfies SpaceId[]
   const entries: CommandPaletteRecentEntry[] = []
   const seen = new Set<string>()
@@ -452,6 +454,7 @@ function sanitizeCommandPaletteUsage(
     'note',
     'http-request',
     'command',
+    'flow',
   ] satisfies CommandPaletteUsageTarget[]
   const entries: CommandPaletteUsageEntry[] = []
   const seen = new Set<string>()

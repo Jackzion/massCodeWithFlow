@@ -1,6 +1,5 @@
 import type { AiErrorCode, AiVaultRef } from './ai'
 import { z } from 'zod'
-import { aiVaultRefSchema } from './ai'
 
 export const aiSemanticSourceSchema = z.enum(['off', 'builtin', 'remote'])
 export type AiSemanticSource = z.infer<typeof aiSemanticSourceSchema>
@@ -39,33 +38,51 @@ export function semanticQueryWeight(query: string) {
 }
 
 // tagId и folderId принадлежат одному пространству, поэтому с ними ищут только по одному типу.
+export const aiSemanticSearchTypeSchema = z.enum([
+  'snippet',
+  'note',
+  'http_request',
+  'flow',
+])
+export type AiSemanticSearchType = z.infer<typeof aiSemanticSearchTypeSchema>
+
 export const aiSemanticSearchSchema = z
   .object({
     query: z.string().trim().min(1).max(500),
-    types: z.array(aiVaultRefSchema.shape.type).min(1).max(3),
+    types: z.array(aiSemanticSearchTypeSchema).min(1).max(4),
     mode: z.enum(['words', 'full']),
     tagId: z.number().int().positive().optional(),
+    // Free-form tag of a flow item: flow tags are strings, not tag entities.
+    tagName: z.string().trim().min(1).max(100).optional(),
     folderId: z.number().int().positive().optional(),
     limit: z.number().int().min(1).max(50).optional(),
   })
   .strict()
   .refine(
     search =>
-      (search.tagId === undefined && search.folderId === undefined)
+      (search.tagId === undefined
+        && search.folderId === undefined
+        && search.tagName === undefined)
       || search.types.length === 1,
   )
   .refine(
     search =>
       search.tagId === undefined || search.types[0] !== 'http_request',
   )
+  .refine(
+    search => search.tagName === undefined || search.types[0] === 'flow',
+  )
 export type AiSemanticSearch = z.infer<typeof aiSemanticSearchSchema>
 
 export type PaletteMatchReason = 'name' | 'words' | 'meaning' | 'both'
 
 export interface PaletteSearchItem {
-  type: AiVaultRef['type']
+  // 'flow' widens the vault ref types for search results only: flow items are
+  // never AI chat attachments.
+  type: AiVaultRef['type'] | 'flow'
   // Элемент списка соответствующего API (без тел): GET /snippets, /notes или /http-requests.
   item: Record<string, unknown>
+  id: number
   score: number
   reason: PaletteMatchReason
   // Подсветка — диапазоны [from, to) в text, без HTML.

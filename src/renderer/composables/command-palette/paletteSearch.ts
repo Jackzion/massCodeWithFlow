@@ -1,8 +1,8 @@
 import type { SpaceId } from '@/spaceDefinitions'
-import type { AiVaultRef } from '~/shared/ai'
 import type {
   AiSemanticSearch,
   AiSemanticSearchResult,
+  AiSemanticSearchType,
 } from '~/shared/aiSemantic'
 import {
   MIN_MEANING_QUERY_WEIGHT,
@@ -21,21 +21,24 @@ export const FULL_DELAY_MS = 150
 export const DEFERRED_WORDS_MAX_MS = 600
 const MAX_USAGE_TIE_BREAK = 0.3
 
-const TYPES_BY_SCOPE: Partial<Record<SpaceId, AiVaultRef['type']>> = {
+const TYPES_BY_SCOPE: Partial<Record<SpaceId, AiSemanticSearchType>> = {
   code: 'snippet',
   notes: 'note',
   http: 'http_request',
+  flow: 'flow',
 }
 
-export function getPaletteSearchTypes(scope?: SpaceId): AiVaultRef['type'][] {
+export function getPaletteSearchTypes(scope?: SpaceId): AiSemanticSearchType[] {
   if (!scope)
-    return ['snippet', 'note', 'http_request']
+    return ['snippet', 'note', 'http_request', 'flow']
   const type = TYPES_BY_SCOPE[scope]
   return type ? [type] : []
 }
 
 interface PaletteSearchFilter {
-  id: number
+  id: number | string
+  // Flow tags are free-form strings without tag-entity ids: matched by name.
+  name?: string
   spaceId: SpaceId
 }
 
@@ -56,8 +59,15 @@ export function buildPaletteSearchPayload(input: {
   const tagId
     = scoped
       && types[0] !== 'http_request'
+      && types[0] !== 'flow'
       && input.tagFilter?.spaceId === input.scopeSpaceId
       ? input.tagFilter?.id
+      : undefined
+  const tagName
+    = scoped
+      && types[0] === 'flow'
+      && input.tagFilter?.spaceId === input.scopeSpaceId
+      ? input.tagFilter?.name
       : undefined
   const folderId
     = scoped && input.folderFilter?.spaceId === input.scopeSpaceId
@@ -68,6 +78,7 @@ export function buildPaletteSearchPayload(input: {
     types,
     mode: input.mode,
     ...(tagId !== undefined ? { tagId } : {}),
+    ...(tagName !== undefined ? { tagName } : {}),
     ...(folderId !== undefined ? { folderId } : {}),
   }
 }

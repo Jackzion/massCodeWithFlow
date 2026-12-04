@@ -6,6 +6,8 @@ import { httpSearchPath } from './text'
 // Чистые функции без electron: их вызывает и индексация в main, и eval-runner на собранном build.
 
 // folder — имя папки записи: ищется словами («background job» -> папка Background Jobs), в эмбеддинг не входит.
+export type CorpusId = number
+
 export type CorpusRecord = { folder?: string } & (
   | {
     type: 'snippet'
@@ -22,6 +24,13 @@ export type CorpusRecord = { folder?: string } & (
     method: string
     url: string
     description: string
+  }
+  | {
+    type: 'flow'
+    id: number
+    name: string
+    description: string
+    tags: string[]
   }
 )
 
@@ -223,6 +232,17 @@ export function chunkRecord(
       .join('\n')
     chunks.push({ title: titleOf(record), text, code: false })
   }
+  else if (record.type === 'flow') {
+    // Flow records are short requirement notes: one chunk holds the whole
+    // record — title, description and tags carry the meaning.
+    chunks.push({
+      title: titleOf(record),
+      text: [record.name, stripLinks(record.description), record.tags.join(' ')]
+        .filter(Boolean)
+        .join('\n'),
+      code: false,
+    })
+  }
   else if (record.type === 'snippet') {
     // Нулевой чанк держит имя и описание: короткая запись находится по ним, даже если код пустой.
     chunks.push({
@@ -282,10 +302,12 @@ export function keywordDocument(record: CorpusRecord): KeywordDocument {
         ]
       : record.type === 'note'
         ? [record.content]
-        : [
-            `${record.method} ${httpSearchPath(record.url ?? '')}`,
-            record.description,
-          ]
+        : record.type === 'flow'
+          ? [record.description, record.tags.join(' ')]
+          : [
+              `${record.method} ${httpSearchPath(record.url ?? '')}`,
+              record.description,
+            ]
   return {
     ref: `${record.type}:${record.id}`,
     name: record.name,

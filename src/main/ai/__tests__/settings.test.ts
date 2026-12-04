@@ -286,9 +286,63 @@ it('reads a saved embedding server source as off', async () => {
   const { configureAiSemantic, getAiSemanticSettings } = await import(
     '../settings'
   )
-  expect(getAiSemanticSettings()).toEqual({ source: 'off' })
+  expect(getAiSemanticSettings()).toMatchObject({ source: 'off' })
   configureAiSemantic({ source: 'builtin' })
-  expect(getAiSemanticSettings()).toEqual({ source: 'builtin' })
+  expect(getAiSemanticSettings()).toMatchObject({ source: 'builtin' })
   mocks.saved.semanticSource = 'provider'
-  expect(getAiSemanticSettings()).toEqual({ source: 'off' })
+  expect(getAiSemanticSettings()).toMatchObject({ source: 'off' })
+})
+
+it('persists the remote embeddings endpoint and keeps the key private', async () => {
+  const { configureAiSemantic, getAiSemanticSettings } = await import(
+    '../settings'
+  )
+  configureAiSemantic({
+    source: 'remote',
+    remote: {
+      baseURL: 'http://192.168.1.10:11434/v1/',
+      model: ' qwen3-embedding:0.6b ',
+      apiKey: 'secret',
+    },
+  })
+  const settings = getAiSemanticSettings()
+  expect(settings.source).toBe('remote')
+  expect(settings.remote).toEqual({
+    baseURL: 'http://192.168.1.10:11434/v1',
+    model: 'qwen3-embedding:0.6b',
+    apiKey: 'secret',
+  })
+
+  // Saving the same endpoint without a key keeps the stored credential.
+  configureAiSemantic({
+    source: 'remote',
+    remote: {
+      baseURL: 'http://192.168.1.10:11434/v1',
+      model: 'qwen3-embedding:0.6b',
+    },
+  })
+  expect(getAiSemanticSettings().remote.apiKey).toBe('secret')
+
+  // A remote config without a model maps to off instead of indexing blindly.
+  mocks.saved.semanticRemote = {
+    baseURL: 'http://192.168.1.10:11434/v1',
+    model: '',
+  }
+  expect(getAiSemanticSettings()).toMatchObject({ source: 'off' })
+})
+
+it('rejects a remote embeddings URL with credentials or query strings', async () => {
+  const { configureAiSemantic } = await import('../settings')
+  expect(() =>
+    configureAiSemantic({
+      source: 'remote',
+      remote: { baseURL: 'http://user:pass@host/v1', model: 'm' },
+    }),
+  ).toThrow()
+  expect(() =>
+    configureAiSemantic({
+      source: 'remote',
+      remote: { baseURL: 'http://host/v1?x=1', model: 'm' },
+    }),
+  ).toThrow()
 })

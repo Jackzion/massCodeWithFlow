@@ -1,5 +1,7 @@
 {
   "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "build/tsconfig.main.tsbuildinfo",
     "target": "ES2023",
     "rootDir": "src",
     "module": "CommonJS",

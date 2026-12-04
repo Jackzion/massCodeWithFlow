@@ -9,9 +9,15 @@ const {
   status,
   busy,
   sources,
+  selectedSource,
   indexText,
   builtinErrorText,
+  remoteURL,
+  remoteModel,
+  remoteKey,
   selectSource,
+  saveRemote,
+  testRemote,
   downloadModel,
   cancelDownload,
   removeModel,
@@ -42,7 +48,7 @@ const {
         :label="i18n.t('ai.semantic.source')"
       >
         <Select.Select
-          :model-value="status?.source"
+          :model-value="selectedSource"
           :disabled="busy || !status"
           @update:model-value="selectSource"
         >
@@ -60,6 +66,54 @@ const {
           </Select.SelectContent>
         </Select.Select>
       </UiMenuFormItem>
+      <template v-if="selectedSource === 'remote'">
+        <UiMenuFormItem :label="i18n.t('ai.semantic.remote.url')">
+          <UiInput
+            v-model="remoteURL"
+            :placeholder="i18n.t('ai.semantic.remote.urlPlaceholder')"
+            :disabled="busy"
+          />
+        </UiMenuFormItem>
+        <UiMenuFormItem :label="i18n.t('ai.semantic.remote.model')">
+          <UiInput
+            v-model="remoteModel"
+            :placeholder="i18n.t('ai.semantic.remote.modelPlaceholder')"
+            :disabled="busy"
+          />
+        </UiMenuFormItem>
+        <UiMenuFormItem :label="i18n.t('ai.semantic.remote.apiKey')">
+          <UiInput
+            v-model="remoteKey"
+            type="password"
+            :placeholder="i18n.t('ai.semantic.remote.keyPlaceholder')"
+            :disabled="busy"
+          />
+        </UiMenuFormItem>
+        <UiMenuFormItem :label="i18n.t('ai.semantic.remote.test')">
+          <div class="flex min-h-9 items-center gap-2">
+            <Button
+              variant="outline"
+              :disabled="busy"
+              @click="testRemote"
+            >
+              {{ i18n.t("ai.semantic.remote.test") }}
+            </Button>
+            <Button
+              :disabled="busy"
+              @click="saveRemote"
+            >
+              {{ i18n.t("button.save") }}
+            </Button>
+            <UiText
+              as="div"
+              variant="sm"
+              muted
+            >
+              {{ i18n.t("ai.semantic.remote.hint") }}
+            </UiText>
+          </div>
+        </UiMenuFormItem>
+      </template>
       <UiMenuFormItem
         v-if="status?.source === 'builtin'"
         :label="i18n.t('ai.semantic.sources.builtin')"

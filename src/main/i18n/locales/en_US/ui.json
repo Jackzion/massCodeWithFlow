@@ -2078,7 +2078,8 @@
       "source": "Source",
       "sources": {
         "off": "Off",
-        "builtin": "Built-in model"
+        "builtin": "Built-in model",
+        "remote": "Remote API"
       },
       "enabling": "Downloading the semantic search model...",
       "enabled": "Semantic search is on",
@@ -2098,6 +2099,17 @@
           "runtime": "Could not start the model. Try again.",
           "runtimeWindows": "Could not start the model. Install the Microsoft Visual C++ Redistributable, then try again."
         }
+      },
+      "remote": {
+        "url": "Endpoint URL",
+        "urlPlaceholder": "http://192.168.1.10:11434/v1",
+        "model": "Model",
+        "modelPlaceholder": "qwen3-embedding:0.6b",
+        "apiKey": "API key (optional)",
+        "keyPlaceholder": "Leave empty to keep the saved key",
+        "test": "Test connection",
+        "testOk": "Connected: {{dims}} dimensions",
+        "hint": "OpenAI-compatible /v1/embeddings (Ollama, LM Studio, vLLM). Credentials stay on this device."
       },
       "rail": {
         "downloading": "Downloading the semantic search model: {{percent}}%",

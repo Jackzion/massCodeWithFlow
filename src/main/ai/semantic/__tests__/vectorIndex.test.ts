@@ -36,7 +36,10 @@ vi.mock('../../../store', () => ({
   store: { preferences: { get: () => '/vault' } },
 }))
 vi.mock('../../settings', () => ({
-  getAiSemanticSettings: () => ({ source: 'builtin' }),
+  getAiSemanticSettings: () => ({
+    source: 'builtin',
+    remote: { baseURL: '', model: '', apiKey: undefined },
+  }),
 }))
 vi.mock('../builtin', async importOriginal => ({
   ...(await importOriginal<typeof import('../builtin')>()),

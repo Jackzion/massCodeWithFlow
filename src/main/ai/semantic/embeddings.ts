@@ -3,11 +3,12 @@ import { AiError } from '../errors'
 import { getAiSemanticSettings } from '../settings'
 import { embedBuiltin, isBuiltinReady } from './builtin'
 import { BUILTIN_MODEL } from './builtinModel'
+import { embedRemote } from './remote'
 import { formatQuery, normalize } from './text'
 
 export interface SemanticKey {
   vault: string
-  source: 'builtin'
+  source: 'builtin' | 'remote'
   model: string
 }
 
@@ -16,14 +17,27 @@ export function sameSemanticKey(a: SemanticKey, b: SemanticKey) {
 }
 
 export function currentSemanticKey(): SemanticKey | undefined {
-  if (getAiSemanticSettings().source !== 'builtin' || !isBuiltinReady())
-    return undefined
+  const settings = getAiSemanticSettings()
   try {
-    return {
-      vault: getVaultPath(),
-      source: 'builtin',
-      model: `${BUILTIN_MODEL.id}@${BUILTIN_MODEL.revision}`,
+    if (settings.source === 'builtin') {
+      return isBuiltinReady()
+        ? {
+            vault: getVaultPath(),
+            source: 'builtin',
+            model: `${BUILTIN_MODEL.id}@${BUILTIN_MODEL.revision}`,
+          }
+        : undefined
     }
+    if (settings.source === 'remote') {
+      // The endpoint is part of the model identity: vectors from another
+      // server are not comparable even under the same model name.
+      return {
+        vault: getVaultPath(),
+        source: 'remote',
+        model: `${settings.remote.model}@${settings.remote.baseURL}`,
+      }
+    }
+    return undefined
   }
   catch {
     return undefined
@@ -35,7 +49,10 @@ export async function embedTexts(
   texts: string[],
   signal: AbortSignal,
 ) {
-  const vectors = await embedBuiltin(texts, signal)
+  const vectors
+    = key.source === 'remote'
+      ? await embedRemote(getAiSemanticSettings().remote, texts, signal)
+      : await embedBuiltin(texts, signal)
   if (vectors.length !== texts.length)
     throw new AiError('invalidResponse')
   if (vectors.some(vector => vector.length !== vectors[0].length))

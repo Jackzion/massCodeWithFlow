@@ -27,6 +27,8 @@ interface SavedSettings {
   provider: AiProvider
   // 'provider' остался в настройках dev-сборок, где можно было подключить свой сервер эмбеддингов.
   semanticSource: AiSemanticSource | 'provider'
+  // OpenAI-compatible /v1/embeddings endpoint for the remote semantic source.
+  semanticRemote: SavedProfile
   profiles: Record<AiProvider, SavedProfile>
 }
 const settings = new Store<SavedSettings>({
@@ -36,6 +38,7 @@ const settings = new Store<SavedSettings>({
     provider: 'openai',
     userInstructions: '',
     semanticSource: 'off',
+    semanticRemote: { baseURL: 'http://localhost:11434/v1', model: '' },
     profiles: Object.fromEntries(
       AI_PROVIDERS.map(provider => [
         provider,
@@ -93,6 +96,46 @@ function decrypt(profile: SavedProfile): string | undefined {
   }
   catch {
     return undefined
+  }
+}
+
+// A remote embeddings endpoint may live on any LAN host, so unlike the chat
+// providers its URL is not pinned to a default: only the shape is validated.
+export function canonicalSemanticRemoteURL(value: string): string {
+  try {
+    const url = new URL(value.trim())
+    if (
+      !['http:', 'https:'].includes(url.protocol)
+      || url.username
+      || url.password
+      || url.search
+      || url.hash
+    ) {
+      throw new AiError('invalidRequest')
+    }
+    return url.toString().replace(/\/+$/, '')
+  }
+  catch {
+    throw new AiError('invalidRequest')
+  }
+}
+
+function encryptSemanticKey(value: string): string {
+  if (!encryptionAvailable())
+    throw new AiError('encryptionUnavailable')
+  return safeStorage.encryptString(value).toString('base64')
+}
+
+function getSemanticRemote(): {
+  baseURL: string
+  model: string
+  apiKey: string | undefined
+} {
+  const profile = settings.get('semanticRemote')
+  return {
+    baseURL: profile.baseURL.trim(),
+    model: profile.model.trim(),
+    apiKey: decrypt(profile),
   }
 }
 
@@ -195,15 +238,38 @@ export function rememberAiModels(
   })
 }
 
-export function getAiSemanticSettings(): { source: AiSemanticSource } {
+export function getAiSemanticSettings(): {
+  source: AiSemanticSource
+  remote: { baseURL: string, model: string, apiKey: string | undefined }
+} {
   // Настройки, перенесённые с Mac на Apple silicon, сохраняют выбор, который Intel Mac не может выполнить.
+  const remote = getSemanticRemote()
+  const saved = settings.get('semanticSource')
   const source
-    = settings.get('semanticSource') === 'builtin' && isBuiltinSupported()
-      ? 'builtin'
-      : 'off'
-  return { source }
+    = saved === 'remote' && remote.baseURL && remote.model
+      ? 'remote'
+      : saved === 'builtin' && isBuiltinSupported()
+        ? 'builtin'
+        : 'off'
+  return { source, remote }
 }
 
 export function configureAiSemantic(input: AiSemanticConfigure) {
   settings.set('semanticSource', input.source)
+  if (!input.remote)
+    return
+
+  const baseURL = canonicalSemanticRemoteURL(input.remote.baseURL)
+  const previous = settings.get('semanticRemote')
+  const profile: SavedProfile = {
+    baseURL,
+    model: input.remote.model.trim(),
+  }
+  // The stored key is only kept when the endpoint did not change: a request
+  // completing after a key/endpoint change must not resurrect the old one.
+  if (input.remote.apiKey === undefined && previous.baseURL === baseURL)
+    profile.encryptedKey = previous.encryptedKey
+  if (typeof input.remote.apiKey === 'string')
+    profile.encryptedKey = encryptSemanticKey(input.remote.apiKey)
+  settings.set('semanticRemote', profile)
 }

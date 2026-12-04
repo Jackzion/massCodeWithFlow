@@ -2,12 +2,22 @@ import type { AiErrorCode, AiVaultRef } from './ai'
 import { z } from 'zod'
 import { aiVaultRefSchema } from './ai'
 
-export const aiSemanticSourceSchema = z.enum(['off', 'builtin'])
+export const aiSemanticSourceSchema = z.enum(['off', 'builtin', 'remote'])
 export type AiSemanticSource = z.infer<typeof aiSemanticSourceSchema>
+
+export const aiSemanticRemoteSchema = z
+  .object({
+    baseURL: z.string().trim().min(1),
+    model: z.string().trim().min(1),
+    apiKey: z.string().optional(),
+  })
+  .strict()
+export type AiSemanticRemote = z.infer<typeof aiSemanticRemoteSchema>
 
 export const aiSemanticConfigureSchema = z
   .object({
     source: aiSemanticSourceSchema,
+    remote: aiSemanticRemoteSchema.optional(),
   })
   .strict()
 export type AiSemanticConfigure = z.infer<typeof aiSemanticConfigureSchema>
@@ -77,6 +87,12 @@ export interface AiSemanticStatus {
     state: 'absent' | 'downloading' | 'ready' | 'error'
     progress?: number
     error?: 'download' | 'runtime'
+  }
+  // OpenAI-compatible /v1/embeddings endpoint (Ollama, LM Studio, vLLM...).
+  remote: {
+    baseURL: string
+    model: string
+    hasStoredKey: boolean
   }
   index: {
     // off — смысла нет: источник выключен или встроенная модель не скачана.

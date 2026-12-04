@@ -40,6 +40,7 @@ import {
 } from '../../shared/aiNativeActions'
 import {
   aiSemanticConfigureSchema,
+  aiSemanticRemoteSchema,
   aiSemanticSearchSchema,
 } from '../../shared/aiSemantic'
 import { aiMutationResultSchema } from '../../shared/aiTask'
@@ -61,6 +62,7 @@ import {
   resetBuiltinFailure,
 } from './semantic/builtin'
 import { isBuiltinSupported } from './semantic/builtinModel'
+import { embedRemote } from './semantic/remote'
 import {
   broadcastSemanticProgress,
   removeIndex,
@@ -70,6 +72,7 @@ import {
   semanticStatus,
 } from './semantic/vectorIndex'
 import {
+  canonicalSemanticRemoteURL,
   configureAi,
   configureAiSemantic,
   getAiConnection,
@@ -592,6 +595,7 @@ export function registerAiHandlers(owner: WebContents, rendererUrl: string) {
     if (
       !parsed.success
       || (parsed.data.source === 'builtin' && !isBuiltinSupported())
+      || (parsed.data.source === 'remote' && !parsed.data.remote)
     ) {
       throw new AiError('invalidRequest')
     }
@@ -600,6 +604,23 @@ export function registerAiHandlers(owner: WebContents, rendererUrl: string) {
     void restartIndex()
     broadcastSemanticProgress()
     return semanticStatus()
+  })
+  // Probes a remote embeddings endpoint with one sample text and reports the
+  // vector size, so the UI can verify URL/model/key before indexing starts.
+  handle('system:ai:semantic-test', async (payload) => {
+    const parsed = aiSemanticRemoteSchema.safeParse(payload)
+    if (!parsed.success)
+      throw new AiError('invalidRequest')
+    const [vector] = await embedRemote(
+      {
+        baseURL: canonicalSemanticRemoteURL(parsed.data.baseURL),
+        model: parsed.data.model.trim(),
+        apiKey: parsed.data.apiKey,
+      },
+      ['semantic connection test'],
+      new AbortController().signal,
+    )
+    return { dims: vector.length }
   })
   handle('system:ai:semantic-download', () => {
     if (!isBuiltinSupported())

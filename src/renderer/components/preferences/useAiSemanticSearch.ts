@@ -13,7 +13,15 @@ export function useAiSemanticSearch() {
   const { sonner } = useSonner()
   const status = ref<AiSemanticStatus>()
   const busy = ref(false)
-  const sources: AiSemanticSource[] = ['off', 'builtin']
+  const sources: AiSemanticSource[] = ['off', 'builtin', 'remote']
+  // The picker is driven by this local choice, not by status.source: the
+  // remote form must be reachable before the endpoint is fully configured.
+  const selectedSource = ref<AiSemanticSource>('off')
+  const remoteURL = ref('')
+  const remoteModel = ref('')
+  // Empty key keeps the stored credential: the secret never round-trips.
+  const remoteKey = ref('')
+  let remoteFormInitialized = false
   const builtinErrorText = computed(() => {
     const error = status.value?.builtin.error
     if (!error)
@@ -43,8 +51,15 @@ export function useAiSemanticSearch() {
         'system:ai:semantic',
         null,
       )) as AiResult<AiSemanticStatus>
-      if (result.ok)
+      if (result.ok) {
         status.value = result.data
+        if (!remoteFormInitialized) {
+          remoteFormInitialized = true
+          selectedSource.value = result.data.source
+          remoteURL.value = result.data.remote.baseURL
+          remoteModel.value = result.data.remote.model
+        }
+      }
     }
     catch {}
   }
@@ -76,11 +91,56 @@ export function useAiSemanticSearch() {
     }
   }
   async function selectSource(value: unknown) {
-    if (typeof value !== 'string' || value === status.value?.source)
+    if (typeof value !== 'string' || value === selectedSource.value)
+      return
+    selectedSource.value = value as AiSemanticSource
+    // Picking "remote" only reveals the form: the endpoint is submitted from
+    // it via saveRemote once the model name is filled in.
+    if (value === 'remote')
       return
     await request('system:ai:semantic-configure', {
       source: value as AiSemanticSource,
     })
+  }
+
+  async function saveRemote() {
+    return request('system:ai:semantic-configure', {
+      source: 'remote',
+      remote: {
+        baseURL: remoteURL.value,
+        model: remoteModel.value,
+        apiKey: remoteKey.value || undefined,
+      },
+    })
+  }
+
+  async function testRemote() {
+    if (busy.value)
+      return
+    busy.value = true
+    try {
+      const result = (await ipc.invoke('system:ai:semantic-test', {
+        baseURL: remoteURL.value,
+        model: remoteModel.value,
+        apiKey: remoteKey.value || undefined,
+      })) as AiResult<{ dims: number }>
+      if (!result.ok) {
+        sonner({ type: 'error', message: i18n.t(`ai.errors.${result.error}`) })
+        return
+      }
+      sonner({
+        type: 'success',
+        message: i18n.t('ai.semantic.remote.testOk', {
+          dims: result.data.dims,
+        }),
+      })
+    }
+    catch {
+      sonner({ type: 'error', message: i18n.t('ai.errors.connection') })
+    }
+    finally {
+      busy.value = false
+    }
   }
   const downloadModel = () => request('system:ai:semantic-download')
   const cancelDownload = () => request('system:ai:semantic-cancel')
@@ -102,9 +162,15 @@ export function useAiSemanticSearch() {
     status,
     busy,
     sources,
+    selectedSource,
     indexText,
     builtinErrorText,
+    remoteURL,
+    remoteModel,
+    remoteKey,
     selectSource,
+    saveRemote,
+    testRemote,
     downloadModel,
     cancelDownload,
     removeModel,

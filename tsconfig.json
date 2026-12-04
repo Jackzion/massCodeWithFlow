@@ -16,6 +16,11 @@
     "sourceMap": true,
     "esModuleInterop": true
   },
+  "references": [
+    {
+      "path": "./tsconfig.main.json"
+    }
+  ],
   "include": [
     "src/renderer/**/*.ts",
     "src/renderer/**/*.d.ts",

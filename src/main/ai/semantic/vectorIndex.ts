@@ -61,7 +61,7 @@ const indexFileSchema = z.object({
   version: z.literal(3),
   fingerprint: z.object({
     vault: z.string(),
-    source: z.literal('builtin'),
+    source: z.enum(['builtin', 'remote']),
     model: z.string(),
     dims: z.number().int().min(0),
     chunking: z.literal(CHUNKING),
@@ -506,10 +506,15 @@ async function indexStatus(): Promise<AiSemanticStatus['index']> {
 }
 
 export async function semanticStatus(): Promise<AiSemanticStatus> {
-  const { source } = getAiSemanticSettings()
+  const { source, remote } = getAiSemanticSettings()
   return {
     source,
     builtin: builtinStatus(),
+    remote: {
+      baseURL: remote.baseURL,
+      model: remote.model,
+      hasStoredKey: Boolean(remote.apiKey),
+    },
     index: await indexStatus(),
   }
 }

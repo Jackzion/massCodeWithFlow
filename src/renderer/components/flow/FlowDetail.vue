@@ -43,6 +43,26 @@ const authorModel = computed({
   },
 })
 
+function applyTags(next: string[]) {
+  if (!selectedItem.value)
+    return
+  updateItem(selectedItem.value.id, { tags: [...new Set(next)] })
+}
+
+function onCreateTag(newTag: TagItem) {
+  applyTags([...(selectedItem.value?.tags ?? []), newTag.name])
+}
+
+function onAddTag(tag: TagItem) {
+  applyTags([...(selectedItem.value?.tags ?? []), tag.name])
+}
+
+function onDeleteTag(deleted: TagItem) {
+  applyTags(
+    (selectedItem.value?.tags ?? []).filter(name => name !== deleted.name),
+  )
+}
+
 const tagsModel = computed({
   get: (): TagItem[] =>
     (selectedItem.value?.tags ?? []).map((name, id) => ({ id, name })),
@@ -168,8 +188,11 @@ async function onDelete() {
         {{ i18n.t("spaces.flow.fieldTags") }}
       </UiText>
       <UiInputTags
-        v-model="tagsModel"
+        :model-value="tagsModel"
         :suggestions="tagSuggestions"
+        @create-tag="onCreateTag"
+        @add-tag="onAddTag"
+        @delete-tag="onDeleteTag"
       />
     </div>
 

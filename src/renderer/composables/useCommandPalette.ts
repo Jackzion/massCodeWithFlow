@@ -1852,6 +1852,9 @@ async function loadRecentTarget(
 }
 
 async function openFlow(flow: { id: number }) {
+  const { useNavigationHistory } = await import(
+    '@/composables/useNavigationHistory'
+  )
   await useNavigationHistory().recordNavigation(async () => {
     const items = useFlowItems()
     if (router.currentRoute.value.name !== RouterName.flowSpace)
@@ -1870,7 +1873,7 @@ async function openRecent(entry: CommandPaletteRecentEntry) {
   // Flow items live in the local store: no fetch step, just existence.
   if (entry.target === 'flow') {
     const exists = useFlowItems().items.value.some(
-      item => item.id === entry.targetId,
+      item => item.id === Number(entry.targetId),
     )
     if (!exists) {
       forgetEntry(entry.id)

@@ -1852,9 +1852,13 @@ async function loadRecentTarget(
 }
 
 async function openFlow(flow: { id: number }) {
-  if (router.currentRoute.value.name !== RouterName.flowSpace)
-    await router.push({ name: RouterName.flowSpace })
-  useFlowItems().selectItem(flow.id)
+  await useNavigationHistory().recordNavigation(async () => {
+    const items = useFlowItems()
+    if (router.currentRoute.value.name !== RouterName.flowSpace)
+      await router.push({ name: RouterName.flowSpace })
+    await items.init()
+    items.selectItem(flow.id)
+  })
 }
 
 async function openRecent(entry: CommandPaletteRecentEntry) {

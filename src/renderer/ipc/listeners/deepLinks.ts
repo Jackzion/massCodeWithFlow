@@ -6,6 +6,7 @@ import {
   queueNavigationUIStateRestore,
   useApp,
   useDrawings,
+  useFlowItems,
   useFolders,
   useHttpApp,
   useHttpFolders,
@@ -469,6 +470,19 @@ async function restoreNavigationTarget(
   else if (target.type === 'drawing') {
     await openDrawingDeepLink(target.id)
     if (useDrawings().activeDrawing.value?.id !== target.id)
+      return 'cancelled'
+  }
+  else if (target.type === 'flow') {
+    const flow = useFlowItems()
+    // Flow items live in the local store: load first so a fresh window can
+    // still resolve the entry before deciding it is gone.
+    await flow.init()
+    if (!flow.items.value.some(item => item.id === target.id))
+      return 'missing'
+    if (router.currentRoute.value.name !== RouterName.flowSpace)
+      await router.push({ name: RouterName.flowSpace })
+    flow.selectItem(target.id)
+    if (flow.selectedItem.value?.id !== target.id)
       return 'cancelled'
   }
   else {

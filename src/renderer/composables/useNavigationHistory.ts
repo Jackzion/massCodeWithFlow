@@ -1,5 +1,6 @@
 import { router, RouterName } from '@/router'
 import { useDrawings } from './spaces/drawings/useDrawings'
+import { useFlowItems } from './spaces/flow/useFlowItems'
 import { useHttpApp } from './spaces/http/useHttpApp'
 import { useHttpFolders } from './spaces/http/useHttpFolders'
 import { useHttpRequests } from './spaces/http/useHttpRequests'
@@ -20,7 +21,7 @@ export interface NavigationHistoryRouteEntry {
 export interface NavigationHistoryEntityEntry {
   id: number
   name: string
-  type: 'note' | 'snippet' | 'http-request' | 'http-folder'
+  type: 'note' | 'snippet' | 'http-request' | 'http-folder' | 'flow'
   uiState?: NavigationHistoryUIState
 }
 
@@ -49,6 +50,7 @@ const { currentRequest } = useHttpRequests()
 const { httpState } = useHttpApp()
 const { folders, getFolderByIdFromTree } = useHttpFolders()
 const { activeDrawing } = useDrawings()
+const { selectedItem } = useFlowItems()
 
 const canGoBack = computed(() => cursor.value > 0)
 const canGoForward = computed(
@@ -131,6 +133,13 @@ function captureCurrentLocation(): NavigationHistoryEntry | undefined {
       id: activeDrawing.value.id,
       name: activeDrawing.value.name,
       type: 'drawing',
+    }
+  }
+  else if (routeName === RouterName.flowSpace && selectedItem.value) {
+    entry = {
+      id: selectedItem.value.id,
+      name: selectedItem.value.title,
+      type: 'flow',
     }
   }
 

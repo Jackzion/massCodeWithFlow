@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FlowItem } from '~/main/store/types'
-import { useFlowItems } from '@/composables'
+import { useFlowItems, useNavigationHistory } from '@/composables'
 import { useDateFormat } from '@/composables/useDateFormat'
 import { cn } from '@/utils'
 
@@ -12,6 +12,13 @@ interface Props {
 defineProps<Props>()
 const { selectItem, toggleComplete } = useFlowItems()
 const { formatDate } = useDateFormat()
+const { recordNavigation } = useNavigationHistory()
+
+function onSelect(id: number) {
+  void recordNavigation(() => {
+    selectItem(id)
+  })
+}
 </script>
 
 <template>
@@ -26,7 +33,7 @@ const { formatDate } = useDateFormat()
     <button
       type="button"
       class="min-w-0 flex-1 text-left"
-      @click="selectItem(item.id)"
+      @click="onSelect(item.id)"
     >
       <UiText
         weight="medium"

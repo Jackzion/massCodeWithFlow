@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { useApp, useFlowItems } from '@/composables'
+import { useApp, useFlowItems, useNavigationHistory } from '@/composables'
 import { i18n } from '@/electron'
-import { Plus } from 'lucide-vue-next'
+import { navigateBack, navigateForward } from '@/ipc/listeners/deepLinks'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-vue-next'
 
 const { isAppLoading } = useApp()
 const { init, isCloudSyncing, createItem } = useFlowItems()
+const { canGoBack, canGoForward } = useNavigationHistory()
+
+const isHistoryVisible = computed(() => canGoBack.value || canGoForward.value)
+
+function onBackClick() {
+  void navigateBack()
+}
+
+function onForwardClick() {
+  void navigateForward()
+}
 
 onMounted(async () => {
   await init()
@@ -27,6 +39,24 @@ onMounted(async () => {
         >
           <template #action>
             <div class="flex items-center gap-1">
+              <template v-if="isHistoryVisible">
+                <UiActionButton
+                  :disabled="!canGoBack"
+                  :tooltip="i18n.t('menu:history.back')"
+                  shortcut="CommandOrControl+["
+                  @click="onBackClick"
+                >
+                  <ChevronLeft class="h-4 w-4" />
+                </UiActionButton>
+                <UiActionButton
+                  :disabled="!canGoForward"
+                  :tooltip="i18n.t('menu:history.forward')"
+                  shortcut="CommandOrControl+]"
+                  @click="onForwardClick"
+                >
+                  <ChevronRight class="h-4 w-4" />
+                </UiActionButton>
+              </template>
               <FlowSyncButton />
               <UiActionButton
                 :tooltip="i18n.t('spaces.flow.newItem')"
